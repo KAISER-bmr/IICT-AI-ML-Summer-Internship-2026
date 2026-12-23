@@ -695,3 +695,299 @@ print("="*60)
 for name, r in results.items():
     print(f"\n--- {name} ---")
     print(r['report'])
+
+# =============================================================================
+# WEEK 4: EVALUATION & VISUALISATION
+# =============================================================================
+
+# Displays the Week 4 heading in the output
+print("\n" + "="*60)
+print("WEEK 4: EVALUATION & VISUALISATION")
+print("="*60)
+
+# ── 4.1 Model comparison bar chart ────────────────────────────────────────────
+
+# Extracts the names of all trained models
+model_names = list(results.keys())
+
+# Collects the accuracy and ROC-AUC scores of each model
+accuracies = [results[n]['acc'] for n in model_names]
+aucs       = [results[n]['auc'] for n in model_names]
+
+# Creates positions and bar widths for the comparison chart
+x     = np.arange(len(model_names))
+width = 0.35
+
+# Creates a figure to compare model performance
+fig, ax = plt.subplots(figsize=(12, 5))
+
+# Plots the accuracy scores of all models
+bars1 = ax.bar(x - width/2, accuracies, width, label='Accuracy',
+               color='#2e86de', edgecolor='black')
+
+# Plots the ROC-AUC scores of all models
+bars2 = ax.bar(x + width/2, aucs, width, label='ROC-AUC',
+               color='#e84393', edgecolor='black')
+
+# Adds graph labels, title and model names
+ax.set_xlabel('Model')
+ax.set_ylabel('Score')
+ax.set_title('Model Comparison: Phishing Email Detection')
+ax.set_xticks(x)
+ax.set_xticklabels(model_names, rotation=15, ha='right')
+
+# Sets the vertical axis range for better comparison
+ax.set_ylim(0.5, 1.05)
+
+# Displays the legend and numerical values above each bar
+ax.legend()
+ax.bar_label(bars1, fmt='%.3f', padding=3, fontsize=8)
+ax.bar_label(bars2, fmt='%.3f', padding=3, fontsize=8)
+
+# Adjusts spacing and saves the comparison chart
+plt.tight_layout()
+plt.savefig('p2_plot_05_model_comparison.png')
+plt.show()
+print("Saved: p2_plot_05_model_comparison.png")
+
+# ── 4.2 Confusion matrices ────────────────────────────────────────────────────
+
+# Creates a 2x2 layout to display confusion matrices for all four models
+fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+
+# Generates a confusion matrix for each trained model
+for ax, (name, r) in zip(axes.flatten(), results.items()):
+
+    # Compares actual labels with the model's predicted labels
+    cm = confusion_matrix(y_test, r['preds'])
+
+    # Displays the confusion matrix with Safe and Phishing categories
+    ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=['Safe', 'Phishing']
+    ).plot(ax=ax, colorbar=False, cmap='Reds')
+
+    # Adds the model name and accuracy to the graph
+    ax.set_title(f'{name}\nAcc={r["acc"]:.3f}', fontsize=10)
+
+# Adds an overall title to the confusion matrix visualization
+plt.suptitle('Confusion Matrices — Phishing Email Detection',
+             fontsize=13, y=1.01)
+
+# Adjusts spacing and saves the visualization
+plt.tight_layout()
+plt.savefig('p2_plot_06_confusion_matrices.png')
+plt.show()
+print("Saved: p2_plot_06_confusion_matrices.png")
+
+# ── 4.3 ROC curves ────────────────────────────────────────────────────────────
+
+# Creates a figure for comparing ROC curves of all models
+plt.figure(figsize=(8, 6))
+
+# Assigns a different color to each model's ROC curve
+colors = ['#2ecc71', '#3498db', '#e74c3c', '#9b59b6']
+
+# Generates and plots ROC curves using actual labels and predicted probabilities
+for (name, r), color in zip(results.items(), colors):
+
+    # Calculates False Positive Rate and True Positive Rate
+    fpr, tpr, _ = roc_curve(y_test, r['proba'])
+
+    # Plots the ROC curve along with its AUC score
+    plt.plot(fpr, tpr, label=f"{name} (AUC={r['auc']:.3f})",
+             color=color, linewidth=2)
+
+# Adds a reference diagonal representing random classification
+plt.plot([0,1],[0,1], 'k--', linewidth=1, label='Random Classifier')
+
+# Adds axis labels, title and legend
+plt.xlabel('False Positive Rate')
+plt.ylabel('True Positive Rate (Recall)')
+plt.title('ROC Curves — Phishing Email Detection')
+plt.legend(loc='lower right', fontsize=9)
+
+# Adjusts spacing and saves the ROC curve visualization
+plt.tight_layout()
+plt.savefig('p2_plot_07_roc_curves.png')
+plt.show()
+print("Saved: p2_plot_07_roc_curves.png")
+
+# ── 4.4 Feature importance (Random Forest) ───────────────────────────────────
+
+# Retrieves the trained Random Forest model
+rf_model = results['Random Forest']['model']
+
+# Extracts the names of all TF-IDF features
+tfidf_names = vectorizer.get_feature_names_out()
+
+# Combines TF-IDF feature names with metadata feature names
+all_names = np.concatenate([tfidf_names, meta_labels])
+
+# Retrieves the importance score of each feature from Random Forest
+importances = rf_model.feature_importances_
+
+# Ensures feature names and importance scores have matching lengths
+n_features = min(len(all_names), len(importances))
+
+# Identifies the indices of the 20 most important features
+top_idx = np.argsort(importances[:n_features])[-20:]
+
+# Creates a horizontal bar chart for the top 20 features
+plt.figure(figsize=(10, 7))
+plt.barh(
+    [all_names[i] for i in top_idx],
+    importances[top_idx],
+    color='#e74c3c', edgecolor='black'
+)
+
+# Adds axis label and chart title
+plt.xlabel('Feature Importance (Mean Decrease in Impurity)')
+plt.title('Top 20 Features — Random Forest (Phishing Detection)')
+
+# Adjusts spacing and saves the feature importance chart
+plt.tight_layout()
+plt.savefig('p2_plot_08_feature_importance.png')
+plt.show()
+print("Saved: p2_plot_08_feature_importance.png")
+
+# ── 4.5 Cross-validation ─────────────────────────────────────────────────────
+
+# Performs 5-fold cross-validation on Logistic Regression
+print("\nRunning 5-fold cross-validation on Logistic Regression...")
+cv_scores = cross_val_score(
+    LogisticRegression(max_iter=1000, C=1.0, random_state=42),
+    X_combined, y,
+    cv=5,                    # Divides data into 5 folds
+    scoring='accuracy',      # Uses accuracy to evaluate each fold
+    n_jobs=-1                # Uses all available CPU cores
+)
+
+# Displays individual scores, average accuracy and score variation
+print(f"CV Scores  : {cv_scores}")
+print(f"CV Mean    : {cv_scores.mean():.4f}")
+print(f"CV Std Dev : {cv_scores.std():.4f}")
+
+# ── 4.6 Final summary ────────────────────────────────────────────────────────
+
+# Displays the final results summary heading
+print("\n" + "="*60)
+print("FINAL RESULTS SUMMARY")
+print("="*60)
+
+# Creates a DataFrame containing the performance of all trained models
+summary = pd.DataFrame({
+    'Model':    list(results.keys()),
+    'Accuracy': [f"{r['acc']:.4f}" for r in results.values()],
+    'ROC-AUC':  [f"{r['auc']:.4f}" for r in results.values()],
+})
+
+# Assigns a rank to each model based on its accuracy
+summary['Rank'] = pd.to_numeric(summary['Accuracy']).rank(
+    ascending=False).astype(int)
+
+# Sorts the models from highest to lowest accuracy
+summary = summary.sort_values('Rank')
+
+# Displays the final comparison table
+print(summary.to_string(index=False))
+
+# ── 4.7 Recall focus: phishing detection ─────────────────────────────────────
+
+# Displays the recall analysis heading
+print("\n" + "="*60)
+print("RECALL ANALYSIS (Critical for Phishing Detection)")
+print("="*60)
+
+# Explains why identifying phishing emails is especially important
+print("In phishing detection, FALSE NEGATIVES are most dangerous.")
+print("A missed phishing email = a successful attack.\n")
+
+# Imports additional metrics for evaluating phishing detection
+from sklearn.metrics import recall_score, precision_score
+
+# Calculates recall and precision for every trained model
+for name, r in results.items():
+
+    # Measures how many actual phishing emails were correctly identified
+    recall = recall_score(y_test, r['preds'])
+
+    # Measures how many predicted phishing emails were actually phishing
+    precision = precision_score(y_test, r['preds'])
+
+    # Displays recall and precision for the current model
+    print(f"{name:25s}  Recall={recall:.4f}  Precision={precision:.4f}")
+
+# ── 4.8 Live prediction demo ──────────────────────────────────────────────────
+
+# Displays the live prediction demonstration heading
+print("\n" + "="*60)
+print("LIVE PREDICTION DEMO")
+print("="*60)
+
+# Creates a function to classify new email text using a trained model
+def predict_email(text, model_name='Logistic Regression'):
+    """Predict whether an email is phishing or safe."""
+
+    # Extracts structural metadata features from the original email
+    meta = extract_metadata(text)
+
+    # Scales the extracted metadata using the previously fitted scaler
+    meta_s = scaler_meta.transform([meta])
+
+    # Cleans the email text before converting it into TF-IDF features
+    clean = clean_email(text)
+    tfidf = vectorizer.transform([clean])
+
+    # Combines TF-IDF and metadata features into a single matrix
+    X_vec = hstack([tfidf, csr_matrix(meta_s)])
+
+    # Retrieves the selected trained model
+    model = results[model_name]['model']
+
+    # Applies the Naive Bayes adjustment when that model is selected
+    if model_name == 'Naive Bayes':
+        X_vec = X_vec - nb_min
+
+    # Predicts the email category and its class probabilities
+    pred  = model.predict(X_vec)[0]
+    proba = model.predict_proba(X_vec)[0]
+
+    # Converts the numerical prediction into a readable category
+    label = 'PHISHING' if pred == 1 else 'SAFE'
+
+    # Calculates the confidence percentage of the predicted category
+    conf = f"{max(proba)*100:.1f}%"
+
+    # Displays the input email and its prediction
+    print(f"\nInput : {text[:80]}...")
+    print(f"Result: {label}  (Confidence: {conf})")
+
+    # Returns the predicted numerical label
+    return pred
+
+
+# Example predictions
+
+# Tests the model using an email containing suspicious language and a URL
+predict_email("URGENT: Your bank account has been compromised! "
+              "Click here immediately to verify: http://fake-secure.xyz "
+              "or your account will be suspended within 24 hours!!!")
+
+# Tests the model using a normal workplace communication email
+predict_email("Hi team, please find the agenda for Tuesday's project "
+              "review meeting attached. Looking forward to seeing everyone.")
+
+# Tests the model using an email containing a suspicious prize claim
+predict_email("Congratulations! You have won $1,000,000. "
+              "Send your bank details to claim@prize-winner.net NOW!")
+
+# Tests the model using a normal newsletter notification
+predict_email("Your monthly newsletter is ready. This month we cover "
+              "advances in renewable energy and upcoming research events.")
+
+# Displays the project completion message
+print("\n" + "="*60)
+print("PROJECT 2 COMPLETE")
+print("All plots saved in current directory (prefix: p2_plot_)")
+print("="*60)
