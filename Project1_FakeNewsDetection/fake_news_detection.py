@@ -504,3 +504,288 @@ for name, r in results.items():
     # Display Precision, Recall, F1-Score, and Support for each class
     print(r['report'])
 
+# =============================================================================
+# WEEK 4: EVALUATION & VISUALISATION
+# =============================================================================
+
+# Display a clear heading in the output for Week 4
+print("\n" + "="*60)
+print("WEEK 4: EVALUATION & VISUALISATION")
+print("="*60)
+
+
+# ── 4.1 Accuracy Comparison Bar Chart ───────────────────────────────────────
+
+# Extract the names of all trained models
+model_names = list(results.keys())
+
+# Collect the accuracy and ROC-AUC scores of each model
+accuracies = [results[n]['acc'] for n in model_names]
+aucs = [results[n]['auc'] for n in model_names]
+
+# Generate positions and bar widths for the comparison chart
+x = np.arange(len(model_names))
+width = 0.35
+
+# Create a figure for comparing model performance
+fig, ax = plt.subplots(figsize=(12, 5))
+
+# Create bars representing the accuracy scores of each model
+bars1 = ax.bar(x - width/2, accuracies, width, label='Accuracy',
+               color='#2e86de', edgecolor='black')
+
+# Create bars representing the ROC-AUC scores of each model
+bars2 = ax.bar(x + width/2, aucs, width, label='ROC-AUC',
+               color='#e84393', edgecolor='black')
+
+# Add a title and axis labels to the comparison chart
+ax.set_xlabel('Model')
+ax.set_ylabel('Score')
+ax.set_title('Model Comparison: Accuracy vs ROC-AUC')
+
+# Set model names as labels on the horizontal axis
+ax.set_xticks(x)
+ax.set_xticklabels(model_names, rotation=15, ha='right')
+
+# Set the vertical axis range for better score comparison
+ax.set_ylim(0.5, 1.05)
+
+# Display a legend to distinguish Accuracy and ROC-AUC
+ax.legend()
+
+# Display the numerical scores above each bar
+ax.bar_label(bars1, fmt='%.3f', padding=3, fontsize=8)
+ax.bar_label(bars2, fmt='%.3f', padding=3, fontsize=8)
+
+# Adjust spacing so all chart elements fit properly
+plt.tight_layout()
+
+# Save the model comparison graph as an image file
+plt.savefig('plot_04_model_comparison.png')
+
+# Display the graph
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_04_model_comparison.png")
+
+
+# ── 4.2 Confusion Matrices (2x2 Grid) ────────────────────────────────────────
+
+# Create a 2x2 grid to display confusion matrices for all four models
+fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+
+# Generate a confusion matrix for each model using its predictions
+for ax, (name, r) in zip(axes.flatten(), results.items()):
+
+    # Compare actual labels with predicted labels
+    cm = confusion_matrix(y_test, r['preds'])
+
+    # Display the confusion matrix with Fake and Real class labels
+    ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=['Fake', 'Real']
+    ).plot(ax=ax, colorbar=False, cmap='Blues')
+
+    # Add the model name and its accuracy score to the graph
+    ax.set_title(f'{name}\nAcc={r["acc"]:.3f}', fontsize=11)
+
+# Add an overall title for all confusion matrices
+plt.suptitle('Confusion Matrices — All Models', fontsize=14, y=1.01)
+
+# Adjust spacing between the graphs
+plt.tight_layout()
+
+# Save all four confusion matrices as an image file
+plt.savefig('plot_05_confusion_matrices.png')
+
+# Display the graphs
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_05_confusion_matrices.png")
+
+
+# ── 4.3 ROC Curves ───────────────────────────────────────────────────────────
+
+# Create a figure for comparing the ROC curves of all models
+plt.figure(figsize=(8, 6))
+
+# Define separate colors for the four model curves
+colors = ['#e74c3c', '#2ecc71', '#3498db', '#9b59b6']
+
+# Generate and plot the ROC curve for each trained model
+for (name, r), color in zip(results.items(), colors):
+
+    # Calculate False Positive Rate and True Positive Rate at different thresholds
+    fpr, tpr, _ = roc_curve(y_test, r['proba'])
+
+    # Plot the ROC curve along with its corresponding AUC score
+    plt.plot(fpr, tpr, label=f"{name} (AUC={r['auc']:.3f})",
+             color=color, linewidth=2)
+
+# Add a diagonal reference line representing random classification
+plt.plot([0,1],[0,1], 'k--', linewidth=1, label='Random Classifier')
+
+# Add axis labels and a title to the ROC curve graph
+plt.xlabel('False Positive Rate')
+plt.ylabel('True Positive Rate (Recall)')
+plt.title('ROC Curves — All Models')
+
+# Display the legend in the lower-right corner
+plt.legend(loc='lower right', fontsize=9)
+
+# Adjust spacing so all graph elements fit properly
+plt.tight_layout()
+
+# Save the ROC curve comparison graph as an image file
+plt.savefig('plot_06_roc_curves.png')
+
+# Display the graph
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_06_roc_curves.png")
+
+
+# ── 4.4 Feature Importance (Random Forest Top 20 Terms) ──────────────────────
+
+# Retrieve the trained Random Forest model from the stored results
+rf_model = results['Random Forest']['model']
+
+# Retrieve the words and bigrams selected during TF-IDF feature extraction
+feature_names = vectorizer.get_feature_names_out()
+
+# Extract the importance scores assigned to each feature by Random Forest
+importances = rf_model.feature_importances_
+
+# Find the indices of the 20 features with the highest importance scores
+top_idx = np.argsort(importances)[-20:]
+
+# Create a figure for displaying the most important features
+plt.figure(figsize=(10, 7))
+
+# Create a horizontal bar chart showing the importance of the top 20 features
+plt.barh(
+    [feature_names[i] for i in top_idx],
+    importances[top_idx],
+    color='#3498db', edgecolor='black'
+)
+
+# Add an axis label and title to the feature importance graph
+plt.xlabel('Feature Importance (Mean Decrease in Impurity)')
+plt.title('Top 20 Most Important Words/Bigrams (Random Forest)')
+
+# Adjust spacing so all graph elements fit properly
+plt.tight_layout()
+
+# Save the feature importance graph as an image file
+plt.savefig('plot_07_feature_importance.png')
+
+# Display the graph
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_07_feature_importance.png")
+
+
+# ── 4.5 Cross-Validation Scores for Best Model ───────────────────────────────
+
+# Inform the user that 5-fold cross-validation is starting for Logistic Regression
+print("\nRunning 5-fold cross-validation on Logistic Regression...")
+
+# Retrieve the trained Logistic Regression model from the stored results
+lr_model = results['Logistic Regression']['model']
+
+# Perform 5-fold cross-validation to evaluate model accuracy across different data splits
+cv_scores = cross_val_score(
+    LogisticRegression(max_iter=1000, C=1.0, random_state=42),
+    X, y, cv=5, scoring='accuracy', n_jobs=-1
+)
+
+# Display the accuracy scores obtained from all five validation folds
+print(f"CV Scores  : {cv_scores}")
+
+# Calculate and display the average accuracy across all folds
+print(f"CV Mean    : {cv_scores.mean():.4f}")
+
+# Calculate and display the variation in accuracy across the folds
+print(f"CV Std Dev : {cv_scores.std():.4f}")
+
+
+# ── 4.6 Final Summary Table ───────────────────────────────────────────────────
+
+# Display a heading before presenting the final model comparison
+print("\n" + "="*60)
+print("FINAL RESULTS SUMMARY")
+print("="*60)
+
+# Create a DataFrame containing the accuracy and ROC-AUC scores of all models
+summary = pd.DataFrame({
+    'Model':    list(results.keys()),
+    'Accuracy': [f"{r['acc']:.4f}" for r in results.values()],
+    'ROC-AUC':  [f"{r['auc']:.4f}" for r in results.values()],
+})
+
+# Assign ranks to models based on their accuracy scores
+summary['Rank'] = summary['Accuracy'].rank(ascending=False).astype(int)
+
+# Sort the models according to their assigned ranks
+summary = summary.sort_values('Rank')
+
+# Display the final comparison table without row indices
+print(summary.to_string(index=False))
+
+
+# ── 4.7 Predict a Custom Headline (Live Demo) ─────────────────────────────────
+
+# Display a heading for the live news prediction demonstration
+print("\n" + "="*60)
+print("LIVE PREDICTION DEMO")
+print("="*60)
+
+
+# Define a function to classify new text using a selected trained model
+def predict_news(text, model_name='Logistic Regression'):
+    """Predict whether a given piece of text is Real or Fake news."""
+
+    # Clean the input text using the same preprocessing function used during training
+    cleaned = clean_text(text)
+
+    # Convert the cleaned text into TF-IDF numerical features
+    vec = vectorizer.transform([cleaned])
+
+    # Retrieve the selected trained model from the results dictionary
+    model = results[model_name]['model']
+
+    # Predict whether the input news belongs to the Fake or Real category
+    pred = model.predict(vec)[0]
+
+    # Retrieve prediction probabilities if the selected model supports them
+    proba = model.predict_proba(vec)[0] if hasattr(model, 'predict_proba') else None
+
+    # Convert the numerical prediction into a readable category label
+    label = 'REAL' if pred == 1 else 'FAKE'
+
+    # Calculate the prediction confidence if probability scores are available
+    conf = f"{max(proba)*100:.1f}%" if proba is not None else "N/A"
+
+    # Display the input headline and its predicted category
+    print(f"\nInput : {text[:80]}...")
+    print(f"Result: {label}  (Confidence: {conf})")
+
+    # Return the numerical prediction for further use
+    return pred
+
+
+# Test the trained model using sample news headlines
+predict_news("Scientists confirm breakthrough in renewable energy storage technology")
+predict_news("SHOCKING: Government secretly spraying chemicals to control minds exposed")
+predict_news("Parliament passes new education reform bill after months of debate")
+predict_news("Celebrities paid by elites to push dangerous agenda revealed truth")
+
+# Display the final project completion message
+print("\n" + "="*60)
+print("PROJECT 1 COMPLETE")
+print(f"All plots saved in current directory.")
+print("="*60)
