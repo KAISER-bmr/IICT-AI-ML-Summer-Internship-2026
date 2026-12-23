@@ -454,3 +454,136 @@ print(f"\nBefore cleaning:\n{df['text'].iloc[0][:200]}")
 
 # Displays the same email after text preprocessing
 print(f"\nAfter cleaning:\n{df['clean_text'].iloc[0][:200]}")
+
+# =============================================================================
+# WEEK 2: EXPLORATORY DATA ANALYSIS & FEATURE EXTRACTION
+# =============================================================================
+
+# Displays the Week 2 heading in the output
+print("\n" + "="*60)
+print("WEEK 2: EDA & FEATURE EXTRACTION")
+print("="*60)
+
+# ── 2.1 Email length analysis ─────────────────────────────────────────────────
+
+# Calculates the number of words in each cleaned email
+df['word_count'] = df['clean_text'].apply(lambda x: len(x.split()))
+
+# Creates a figure to compare email word count distributions
+plt.figure(figsize=(10, 4))
+
+# Plots separate word count distributions for safe and phishing emails
+for label, color, name in [(0,'#2ecc71','Safe'), (1,'#e74c3c','Phishing')]:
+    subset = df[df['label'] == label]['word_count']
+    plt.hist(subset, bins=50, alpha=0.6, color=color, label=name)
+
+# Adds graph title, axis labels and legend
+plt.title('Word Count Distribution: Phishing vs Safe Emails')
+plt.xlabel('Word Count (after cleaning)')
+plt.ylabel('Frequency')
+plt.legend()
+
+# Adjusts graph spacing and saves the visualization
+plt.tight_layout()
+plt.savefig('p2_plot_03_word_count.png')
+plt.show()
+print("Saved: p2_plot_03_word_count.png")
+
+# Calculates and displays the average email length for both classes
+print(f"\nMean word count — Phishing: {df[df['label']==1]['word_count'].mean():.0f} "
+      f"| Safe: {df[df['label']==0]['word_count'].mean():.0f}")
+
+# ── 2.2 Top words comparison ──────────────────────────────────────────────────
+
+# Finds the most frequently occurring words in a collection of emails
+def top_words(texts, n=15):
+    return Counter(' '.join(texts).split()).most_common(n)
+
+# Creates two side-by-side plots for comparing frequently used words
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Generates separate word frequency charts for phishing and safe emails
+for ax, label, color, title in [
+    (axes[0], 1, '#e74c3c', 'Top 15 Words in PHISHING Emails'),
+    (axes[1], 0, '#2ecc71', 'Top 15 Words in SAFE Emails'),
+]:
+
+    # Extracts the 15 most common words and their frequencies
+    words, counts = zip(*top_words(df[df['label']==label]['clean_text']))
+
+    # Displays the word frequencies using a horizontal bar chart
+    ax.barh(words[::-1], counts[::-1], color=color, edgecolor='black')
+
+    # Adds the chart title and frequency label
+    ax.set_title(title)
+    ax.set_xlabel('Frequency')
+
+# Adjusts spacing and saves the word comparison graph
+plt.tight_layout()
+plt.savefig('p2_plot_04_top_words.png')
+plt.show()
+print("Saved: p2_plot_04_top_words.png")
+
+# ── 2.3 TF-IDF vectorisation ─────────────────────────────────────────────────
+
+# Converts cleaned email text into numerical TF-IDF features
+print("\nBuilding TF-IDF matrix...")
+vectorizer = TfidfVectorizer(
+    max_features=5000,      # Limits the vocabulary to 5000 features
+    ngram_range=(1, 2),     # Considers individual words and two-word combinations
+    min_df=2,               # Keeps terms appearing in at least 2 emails
+    max_df=0.95,             # Removes terms appearing in more than 95% of emails
+    sublinear_tf=True       # Applies logarithmic scaling to term frequencies
+)
+
+# Fits the vectorizer and transforms cleaned emails into a TF-IDF matrix
+X_tfidf = vectorizer.fit_transform(df['clean_text'])
+print(f"TF-IDF matrix shape: {X_tfidf.shape}")
+
+# ── 2.4 Combine TF-IDF + metadata ────────────────────────────────────────────
+
+# Scales metadata features to the [0,1] range so they are comparable
+# with TF-IDF values
+scaler_meta = MinMaxScaler()
+meta_scaled = scaler_meta.fit_transform(meta_raw[:len(df)])
+
+# Combines TF-IDF and metadata features horizontally into one matrix
+X_combined = hstack([X_tfidf, csr_matrix(meta_scaled)])
+
+# Separates the target labels from the input features
+y = df['label']
+
+# Displays the dimensions of the combined feature matrix
+print(f"Combined feature matrix: {X_combined.shape}")
+print(f"  ({X_tfidf.shape[1]} TF-IDF features + {meta_scaled.shape[1]} metadata features)")
+
+# ── 2.5 Train/Test Split ─────────────────────────────────────────────────────
+
+# Splits the dataset into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(
+    X_combined, y,
+    test_size=0.20,         # Reserves 20% of the data for testing
+    random_state=42,        # Ensures the same split can be reproduced
+    stratify=y              # Maintains the original class distribution
+)
+print(f"\nTrain: {X_train.shape[0]:,} | Test: {X_test.shape[0]:,}")
+
+# Prepare non-negative version for Naive Bayes
+# (MultinomialNB requires non-negative features)
+
+# Scales features using maximum absolute values without centering
+scaler_nb = MaxAbsScaler()
+X_nb = scaler_nb.fit_transform(X_combined)
+
+# Creates separate training and testing sets for Naive Bayes
+X_nb_train, X_nb_test, _, _ = train_test_split(
+    X_nb, y, test_size=0.20, random_state=42, stratify=y
+)
+
+# Shifts feature values to ensure they are non-negative
+# Uses the training minimum for both training and testing data
+nb_min = X_nb_train.min()
+X_nb_train_pos = X_nb_train - nb_min
+X_nb_test_pos  = X_nb_test  - nb_min
+
+print("Naive Bayes non-negative matrix prepared.")
