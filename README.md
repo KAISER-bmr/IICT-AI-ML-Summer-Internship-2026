@@ -155,7 +155,7 @@ Design an intelligent phishing email detection system using Natural Language Pro
 Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/IICT-AI-ML-Summer-Internship-2026.git
+git clone https://github.com/KAISER-bmr/IICT-AI-ML-Summer-Internship-2026.git
 ```
 
 Navigate to any project
