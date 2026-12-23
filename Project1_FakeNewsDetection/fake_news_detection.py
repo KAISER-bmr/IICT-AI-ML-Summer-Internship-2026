@@ -237,3 +237,23 @@ print("\nCleaning text... (this may take 1-2 minutes on the full dataset)")
 
 # Apply the cleaning function to every article in the dataset
 df['clean_text'] = df['combined'].apply(clean_text)
+
+# ── 1.5 Inspect Cleaned Text ─────────────────────────────────────────────────
+
+# Select the first article as an example for comparison
+idx = 0
+
+# Display part of the original article before text cleaning
+print(f"\nBefore cleaning:\n{df['combined'].iloc[idx][:200]}")
+
+# Display the same article after text cleaning
+print(f"\nAfter cleaning:\n{df['clean_text'].iloc[idx][:200]}")
+
+
+# ── 1.6 Remove Empty Rows ────────────────────────────────────────────────────
+
+# Remove rows where text cleaning produced an empty result
+df = df[df['clean_text'].str.strip() != ''].reset_index(drop=True)
+
+# Display the final number of usable articles after cleaning
+print(f"\nRows after cleaning: {len(df):,}")
