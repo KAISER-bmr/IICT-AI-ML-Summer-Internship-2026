@@ -393,3 +393,114 @@ print(f"Train label balance — Fake: {(y_train==0).sum()} | Real: {(y_train==1)
 
 # Display the number of Fake and Real articles in the testing set
 print(f"Test  label balance — Fake: {(y_test==0).sum()}  | Real: {(y_test==1).sum()}")
+
+# =============================================================================
+# WEEK 3: MODEL TRAINING
+# =============================================================================
+
+# Display a clear heading in the output for Week 3
+print("\n" + "="*60)
+print("WEEK 3: MODEL TRAINING")
+print("="*60)
+
+
+# ── 3.1 Define All Four Models ───────────────────────────────────────────────
+
+# Create a dictionary containing four Machine Learning classification models
+models = {
+
+    # K-Nearest Neighbors - Classifies articles based on the similarity of nearby data points
+    'KNN (k=5)': KNeighborsClassifier(
+        n_neighbors=5,          # Consider the 5 nearest neighbors for classification
+        metric='cosine',        # Use cosine similarity to compare text features
+        algorithm='brute'       # Check all training samples to calculate distances
+    ),
+
+    # Logistic Regression - Predicts whether an article belongs to Fake or Real news
+    'Logistic Regression': LogisticRegression(
+        max_iter=1000,          # Allow up to 1000 iterations for model convergence
+        C=1.0,                  # Set the regularisation strength
+        solver='lbfgs',         # Use the L-BFGS optimization algorithm
+        random_state=42         # Ensure reproducible results
+    ),
+
+    # Random Forest - Combines multiple decision trees to make predictions
+    'Random Forest': RandomForestClassifier(
+        n_estimators=200,       # Create 200 decision trees
+        max_depth=20,           # Limit the maximum depth of each tree
+        min_samples_leaf=2,     # Require at least 2 samples in each leaf
+        random_state=42,        # Ensure reproducible results
+        n_jobs=-1               # Use all available CPU cores for training
+    ),
+
+    # Multi-Layer Perceptron - Uses a neural network to identify patterns in text features
+    'Neural Network (MLP)': MLPClassifier(
+        hidden_layer_sizes=(128, 64),  # Create two hidden layers with 128 and 64 neurons
+        activation='relu',             # Use ReLU as the activation function
+        max_iter=300,                  # Allow up to 300 training iterations
+        early_stopping=True,           # Stop training when validation performance stops improving
+        random_state=42                # Ensure reproducible results
+    ),
+}
+
+
+# ── 3.2 Train Models and Collect Predictions ─────────────────────────────────
+
+# Create an empty dictionary to store model predictions and evaluation results
+results = {}
+
+# Train each model and evaluate its predictions using the testing dataset
+for name, model in models.items():
+
+    # Display the name of the model currently being trained
+    print(f"\nTraining: {name}...")
+
+    # Train the model using the training features and their corresponding labels
+    model.fit(X_train, y_train)
+
+    # Predict whether each testing article is Fake or Real
+    preds = model.predict(X_test)
+
+    # Obtain prediction probabilities if supported, otherwise use decision scores
+    proba = (model.predict_proba(X_test)[:, 1]
+               if hasattr(model, 'predict_proba')
+               else model.decision_function(X_test))
+
+    # Calculate the percentage of correctly classified articles
+    acc = accuracy_score(y_test, preds)
+
+    # Calculate ROC-AUC to measure how well the model distinguishes between both classes
+    auc = roc_auc_score(y_test, proba)
+
+    # Store the trained model, predictions, scores, and classification report
+    results[name] = {
+        'model':  model,
+        'preds':  preds,
+        'proba':  proba,
+        'acc':    acc,
+        'auc':    auc,
+        'report': classification_report(y_test, preds,
+                                         target_names=['Fake', 'Real'])
+    }
+
+    # Display the accuracy and ROC-AUC scores for the current model
+    print(f"  Accuracy : {acc:.4f}")
+    print(f"  ROC-AUC  : {auc:.4f}")
+
+
+# ── 3.3 Print Full Classification Reports ────────────────────────────────────
+
+# Display a heading before printing the detailed model evaluation results
+print("\n" + "="*60)
+print("CLASSIFICATION REPORTS")
+print("="*60)
+
+# Display the classification report for each trained model
+for name, r in results.items():
+
+    # Print the name of the model being evaluated
+    print(f"\n--- {name} ---")
+
+    # Display Precision, Recall, F1-Score, and Support for each class
+    print(r['report'])
+
