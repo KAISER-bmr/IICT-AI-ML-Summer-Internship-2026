@@ -257,3 +257,139 @@ df = df[df['clean_text'].str.strip() != ''].reset_index(drop=True)
 
 # Display the final number of usable articles after cleaning
 print(f"\nRows after cleaning: {len(df):,}")
+
+# =============================================================================
+# WEEK 2: EXPLORATORY DATA ANALYSIS & FEATURE EXTRACTION
+# =============================================================================
+
+# Display a clear heading in the output for Week 2
+print("\n" + "="*60)
+print("WEEK 2: EDA & FEATURE EXTRACTION (TF-IDF)")
+print("="*60)
+
+
+# ── 2.1 Article Length Analysis ──────────────────────────────────────────────
+
+# Calculate the number of words in each cleaned article
+df['word_count'] = df['clean_text'].apply(lambda x: len(x.split()))
+
+# Create a figure for comparing article lengths
+plt.figure(figsize=(10, 4))
+
+# Plot separate word count distributions for Fake and Real news articles
+for label, color, name in [(0,'#e74c3c','Fake'), (1,'#2ecc71','Real')]:
+    subset = df[df['label'] == label]['word_count']
+    plt.hist(subset, bins=50, alpha=0.6, color=color, label=name)
+
+# Add a title and axis labels to the graph
+plt.title('Word Count Distribution: Real vs Fake News')
+plt.xlabel('Word Count (after cleaning)')
+plt.ylabel('Frequency')
+
+# Display a legend to distinguish Fake and Real news
+plt.legend()
+
+# Adjust spacing so all graph elements fit properly
+plt.tight_layout()
+
+# Save the article length distribution graph as an image file
+plt.savefig('plot_02_word_count_distribution.png')
+
+# Display the graph
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_02_word_count_distribution.png")
+
+# Calculate and display the average word count for each news category
+print(f"\nMean word count — Fake: {df[df['label']==0]['word_count'].mean():.0f} "
+      f"| Real: {df[df['label']==1]['word_count'].mean():.0f}")
+
+
+# ── 2.2 Top Words Per Class ──────────────────────────────────────────────────
+
+# Define a function to find the most frequently occurring words in a collection of texts
+def top_words(texts, n=15):
+
+    # Combine all articles and split them into individual words
+    all_words = ' '.join(texts).split()
+
+    # Count word occurrences and return the top n most frequent words
+    return Counter(all_words).most_common(n)
+
+
+# Create two side-by-side graphs for comparing word frequencies
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Generate separate word frequency charts for Fake and Real news
+for ax, label, color, title in [
+    (axes[0], 0, '#e74c3c', 'Top 15 Words in FAKE News'),
+    (axes[1], 1, '#2ecc71', 'Top 15 Words in REAL News'),
+]:
+
+    # Get the 15 most frequent words and their occurrence counts
+    words, counts = zip(*top_words(df[df['label']==label]['clean_text']))
+
+    # Create a horizontal bar chart to display word frequencies
+    ax.barh(words[::-1], counts[::-1], color=color, edgecolor='black')
+
+    # Add a title and frequency label to the chart
+    ax.set_title(title)
+    ax.set_xlabel('Frequency')
+
+# Adjust spacing so both graphs fit properly
+plt.tight_layout()
+
+# Save the top words comparison graph as an image file
+plt.savefig('plot_03_top_words.png')
+
+# Display the graphs
+plt.show()
+
+# Confirm that the graph was saved successfully
+print("Saved: plot_03_top_words.png")
+
+
+# ── 2.3 TF-IDF Vectorisation ─────────────────────────────────────────────────
+
+# Inform the user that TF-IDF feature extraction has started
+print("\nBuilding TF-IDF matrix...")
+
+# Initialize TF-IDF Vectorizer to convert cleaned text into numerical features
+vectorizer = TfidfVectorizer(
+    max_features=10000,     # Select the top 10,000 terms as features
+    ngram_range=(1, 2),     # Consider individual words and two-word combinations
+    min_df=3,               # Ignore terms appearing in fewer than 3 documents
+    max_df=0.90,            # Ignore terms appearing in more than 90% of documents
+    sublinear_tf=True       # Apply logarithmic scaling to term frequencies
+)
+
+# Fit the vectorizer on the cleaned articles and transform them into a TF-IDF matrix
+X = vectorizer.fit_transform(df['clean_text'])
+
+# Store the original labels separately as the target variable
+y = df['label']
+
+# Display the dimensions of the generated TF-IDF matrix
+print(f"TF-IDF matrix shape: {X.shape}")
+print(f"  {X.shape[0]:,} articles × {X.shape[1]:,} features")
+
+
+# ── 2.4 Train/Test Split ─────────────────────────────────────────────────────
+
+# Split the dataset into training and testing sets for model development and evaluation
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.20,         # Reserve 20% of the data for testing
+    random_state=42,        # Ensure the same split is generated every time
+    stratify=y              # Preserve the Fake and Real news proportions in both sets
+)
+
+# Display the number of samples assigned to the training and testing sets
+print(f"\nTrain set: {X_train.shape[0]:,} | Test set: {X_test.shape[0]:,}")
+
+# Display the number of Fake and Real articles in the training set
+print(f"Train label balance — Fake: {(y_train==0).sum()} | Real: {(y_train==1).sum()}")
+
+# Display the number of Fake and Real articles in the testing set
+print(f"Test  label balance — Fake: {(y_test==0).sum()}  | Real: {(y_test==1).sum()}")
