@@ -587,3 +587,111 @@ X_nb_train_pos = X_nb_train - nb_min
 X_nb_test_pos  = X_nb_test  - nb_min
 
 print("Naive Bayes non-negative matrix prepared.")
+
+# =============================================================================
+# WEEK 3: MODEL TRAINING
+# =============================================================================
+
+# Displays the Week 3 heading in the output
+print("\n" + "="*60)
+print("WEEK 3: MODEL TRAINING")
+print("="*60)
+
+# ── 3.1 Define models ────────────────────────────────────────────────────────
+
+# Defines four machine learning models for phishing email classification
+# Note: Naive Bayes is new here (not in Project 1).
+# It is a probabilistic model well-suited to text/NLP tasks.
+
+models = {
+    # Logistic Regression - A linear classification model
+    'Logistic Regression': LogisticRegression(
+        max_iter=1000, C=1.0, solver='lbfgs', random_state=42
+    ),
+
+    # Random Forest - Combines multiple decision trees for classification
+    'Random Forest': RandomForestClassifier(
+        n_estimators=200, max_depth=20,
+        min_samples_leaf=2, random_state=42, n_jobs=-1
+    ),
+
+    # Naive Bayes - A probabilistic model commonly used for text classification
+    'Naive Bayes': MultinomialNB(
+        alpha=0.1    # Smoothing parameter used to handle unseen features
+    ),
+
+    # Neural Network - Uses multiple layers to learn complex data patterns
+    'Neural Network (MLP)': MLPClassifier(
+        hidden_layer_sizes=(128, 64),  # Defines two hidden layers
+        activation='relu',             # Uses ReLU as the activation function
+        max_iter=300,                  # Sets the maximum training iterations
+        early_stopping=True,           # Stops training when validation performance stops improving
+        random_state=42                # Ensures reproducible results
+    ),
+}
+
+# ── 3.2 Train and evaluate ────────────────────────────────────────────────────
+
+# Stores the trained models and their evaluation results
+results = {}
+
+# Trains and evaluates each model one by one
+for name, model in models.items():
+    print(f"\nTraining: {name}...")
+
+    # Naive Bayes uses the separately prepared non-negative feature matrix
+    if name == 'Naive Bayes':
+
+        # Trains the Naive Bayes model using the training dataset
+        model.fit(X_nb_train_pos, y_train)
+
+        # Predicts email categories for the testing dataset
+        preds = model.predict(X_nb_test_pos)
+
+        # Calculates the probability of an email being phishing
+        proba = model.predict_proba(X_nb_test_pos)[:, 1]
+
+    else:
+        # Trains the remaining models using the combined feature matrix
+        model.fit(X_train, y_train)
+
+        # Predicts email categories for the testing dataset
+        preds = model.predict(X_test)
+
+        # Calculates the probability of an email being phishing
+        proba = model.predict_proba(X_test)[:, 1]
+
+    # Calculates the percentage of correct predictions
+    acc = accuracy_score(y_test, preds)
+
+    # Calculates the ROC-AUC score to evaluate classification performance
+    auc = roc_auc_score(y_test, proba)
+
+    # Stores predictions, probabilities and evaluation metrics for each model
+    results[name] = {
+        'model':  model,
+        'preds':  preds,
+        'proba':  proba,
+        'acc':    acc,
+        'auc':    auc,
+
+        # Generates a detailed classification report for both email categories
+        'report': classification_report(y_test, preds,
+                                         target_names=['Safe', 'Phishing'])
+    }
+
+    # Displays the accuracy and ROC-AUC score of the current model
+    print(f"  Accuracy : {acc:.4f}")
+    print(f"  ROC-AUC  : {auc:.4f}")
+
+# ── 3.3 Print classification reports ─────────────────────────────────────────
+
+# Displays the classification report heading
+print("\n" + "="*60)
+print("CLASSIFICATION REPORTS")
+print("="*60)
+
+# Prints the detailed evaluation report for every trained model
+for name, r in results.items():
+    print(f"\n--- {name} ---")
+    print(r['report'])
